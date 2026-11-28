@@ -42,7 +42,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <div class="card">
 <div id="st2" class="sm" style="margin:0 0 8px;color:var(--fg)"></div><canvas id="cv" width="720" height="720"></canvas>
 <div class="meter" id="mtw"><i id="mt"></i></div>
-<div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"></div>
+<div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"><div class="sm">Размер скелета в шаблоне</div><input type="range" id="ss" min="60" max="260" value="170"></div>
 <div id="cmS" hidden>
 <button class="s" id="an" disabled>1. Найти слова (Gemini слушает аудио)</button>
 <button class="s" id="tap" disabled>2. Разметить по аудио (тапами)</button>
@@ -76,24 +76,31 @@ function tab(m){mode=m;['tSk','tCm','tSh'].forEach(function(id,k){$(id).classNam
  cv.width=720;if(m==='sh')cv.height=1280;else if(m==='cm'&&imgK)cv.height=Math.round(720*imgK.height/imgK.width);else cv.height=720;
  draw();ready()}
 $('tSk').onclick=function(){tab('sk')};$('tCm').onclick=function(){tab('cm')};$('tSh').onclick=function(){tab('sh')};
-$('fc').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgC=i;draw();ready()})};
-$('fo').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgO=i;ready()})};
+$('fc').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgC=keyG(i);draw();ready()})};
+$('fo').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgO=keyG(i);ready()})};
 $('fi').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgK=i;words=[];tab(mode==='sh'?'sh':'cm')})};
 $('fa').onchange=function(e){var f=e.target.files[0];if(!f)return;aF=f;aEl.src=URL.createObjectURL(f);hasA=true;say('Аудио загружено.');ready()};
-$('bg').oninput=draw;$('mm').onchange=draw;$('off').oninput=function(){$('ov').textContent=($('off').value/10).toFixed(1);draw()};$('pad').oninput=function(){$('pv').textContent=$('pad').value;draw()};
+$('bg').oninput=draw;$('mm').onchange=draw;$('ss').oninput=draw;$('off').oninput=function(){$('ov').textContent=($('off').value/10).toFixed(1);draw()};$('pad').oninput=function(){$('pv').textContent=$('pad').value;draw()};
 
+function keyG(im){var c=document.createElement('canvas');c.width=im.width;c.height=im.height;var k=c.getContext('2d');k.drawImage(im,0,0);
+ var t=k.getImageData(2,2,1,1).data;if(!(t[3]>200&&t[1]>120&&t[1]>t[0]*1.4&&t[1]>t[2]*1.4))return im;
+ var d=k.getImageData(0,0,c.width,c.height),p=d.data;
+ for(var i=0;i<p.length;i+=4){var r=p[i],g2=p[i+1],b=p[i+2];if(g2>90&&g2>r*1.3&&g2>b*1.3)p[i+3]=0;else if(g2>r&&g2>b&&g2>70)p[i+1]=Math.max(r,b)}
+ k.putImageData(d,0,0);return c}
 function fitIn(im,z){var k=Math.min(z[2]/im.width,z[3]/im.height),w=im.width*k,h=im.height*k;return[z[0]+(z[2]-w)/2,z[1]+(z[3]-h)/2,w,h]}
 function zone(d,test){var x0=1e9,y0=1e9,x1=-1,y1=-1,W=d.width;for(var y=0;y<d.height;y+=2)for(var x=0;x<W;x+=2){var i=(y*W+x)*4;if(test(d.data[i],d.data[i+1],d.data[i+2])){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}return x1<0?null:[x0,y0,x1-x0+2,y1-y0+2]}
 $('ft').onchange=function(e){var f=e.target.files[0];if(!f)return;ld(f,function(im){tpl=im;var c=document.createElement('canvas');c.width=720;c.height=1280;var k=c.getContext('2d');k.drawImage(im,0,0,720,1280);var d=k.getImageData(0,0,720,1280);
  zc=zone(d,function(r,gg,b){return gg>180&&r<90&&b<90});zs=zone(d,function(r,gg,b){return r>180&&b>180&&gg<90});
+ var p=d.data;for(var i=0;i<p.length;i+=4){var r=p[i],g3=p[i+1],b=p[i+2];if(g3>110&&g3>r*1.5&&g3>b*1.5){p[i]=17;p[i+1]=17;p[i+2]=17}else if(r>150&&b>150&&g3<r*0.45){p[i]=0;p[i+1]=0;p[i+2]=0}}
+ k.putImageData(d,0,0);tpl=c;
  tab('sh');say(zc&&zs?'Шаблон прочитан: найдены зона комикса и зона скелета.':'Не нашёл зоны: нужен чисто зелёный (комикс) и чисто розовый (скелет) прямоугольники.')})};
 function fit(im){var s=Math.min(cv.width/im.width,cv.height/im.height),w=im.width*s,h=im.height*s;return[(cv.width-w)/2,(cv.height-h)/2,w,h]}
 function draw(){try{draw0()}catch(e){say('Ошибка рисования: '+e.message)}}
 function draw0(){
  g.fillStyle=$('bg').value;g.fillRect(0,0,cv.width,cv.height);
  var R;
- if(mode==='sh'){if(!tpl){g.fillStyle='#fff';g.font='bold 34px sans-serif';g.fillText('Загрузи фон-шаблон',40,90);return}g.drawImage(tpl,0,0,cv.width,cv.height);if(!zc||!zs){g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText('В шаблоне нет зелёной и розовой зон',20,60);return}g.fillStyle=$('bg').value;g.fillRect(zc[0],zc[1],zc[2],zc[3]);g.fillStyle='#000';g.fillRect(zs[0],zs[1],zs[2],zs[3]);
-  var sm=open&&imgO?imgO:imgC;if(sm){var q0=fitIn(sm,zs);g.drawImage(sm,q0[0],q0[1],q0[2],q0[3])}
+ if(mode==='sh'){if(!tpl){g.fillStyle='#fff';g.font='bold 34px sans-serif';g.fillText('Загрузи фон-шаблон',40,90);return}g.drawImage(tpl,0,0,cv.width,cv.height);if(!zc||!zs){g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText('В шаблоне нет зелёной и розовой зон',20,60);return}
+  var kz=$('ss').value/100,zz=[zs[0]-zs[2]*(kz-1)/2,zs[1]-zs[3]*(kz-1)/2,zs[2]*kz,zs[3]*kz];var sm=open&&imgO?imgO:imgC;if(sm){var q0=fitIn(sm,zz);g.drawImage(sm,q0[0],q0[1],q0[2],q0[3])}
   if(!imgK)return;R=fitIn(imgK,zc);g.save();g.beginPath();g.rect(zc[0],zc[1],zc[2],zc[3]);g.clip();g.drawImage(imgK,R[0],R[1],R[2],R[3])}
  else{if(mode==='sk'){var im=open&&imgO?imgO:imgC;if(!im)return;var r=fit(im);g.drawImage(im,r[0],r[1],r[2],r[3]);return}
  if(!imgK)return;R=fit(imgK);g.drawImage(imgK,R[0],R[1],R[2],R[3])}
