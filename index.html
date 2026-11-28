@@ -33,14 +33,14 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <div id="cmF" hidden>
 <label class="f"><b>Картинка комикса</b><input type="file" id="fi" accept="image/*"></label>
 <label class="f"><b>Ключ Gemini API (бесплатный, хранится только на телефоне)</b><input type="password" id="key" placeholder="AIza..."></label>
-<label class="f"><b>Модель Gemini</b><input type="text" id="model" value="gemini-2.5-flash"></label>
+<label class="f"><b>Модель Gemini</b><input type="text" id="model" value="gemini-3.6-flash"></label>
 </div>
 <div id="shF" hidden><label class="f"><b>Фон-шаблон Shorts (с зелёной и розовой зонами)</b><input type="file" id="ft" accept="image/*"></label></div>
 <label class="f"><b>Аудио</b><input type="file" id="fa" accept="audio/*,video/*"></label>
 </div>
 
 <div class="card">
-<canvas id="cv" width="720" height="720"></canvas>
+<div id="st2" class="sm" style="margin:0 0 8px;color:var(--fg)"></div><canvas id="cv" width="720" height="720"></canvas>
 <div class="meter" id="mtw"><i id="mt"></i></div>
 <div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"></div>
 <div id="cmS" hidden>
@@ -66,7 +66,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 var $=function(i){return document.getElementById(i)},cv=$('cv'),g=cv.getContext('2d');
 var mode='sk',imgC=null,imgO=null,imgK=null,words=[],panels=[],tpl=null,zc=null,zs=null,hasA=false,aF=null,aEl=new Audio();
 var ctx=null,an=null,dest=null,buf=null,run='idle',hold=0,open=false,raf=0,blobO=null,ext='mp4';
-function say(t){$('st').textContent=t;var h=$('hn');if(h&&blobO)h.textContent=t}
+function say(t){$('st').textContent=t;$('st2').textContent=t;var h=$('hn');if(h&&blobO)h.textContent=t}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function ld(f,cb){var i=new Image();i.onload=function(){cb(i)};i.src=URL.createObjectURL(f)}
 function ready(){var a=hasA&&(mode==='sk'?imgC&&imgO:mode==='cm'?imgK&&words.length:imgC&&imgO&&imgK&&words.length&&tpl&&zc&&zs);$('test').disabled=!a||run==='rec';$('rec').disabled=!a||run!=='idle';$('an').disabled=!(imgK&&hasA)||run!=='idle';$('tap').disabled=!(words.length&&hasA)||run!=='idle'}
@@ -88,10 +88,11 @@ $('ft').onchange=function(e){var f=e.target.files[0];if(!f)return;ld(f,function(
  zc=zone(d,function(r,gg,b){return gg>180&&r<90&&b<90});zs=zone(d,function(r,gg,b){return r>180&&b>180&&gg<90});
  tab('sh');say(zc&&zs?'Шаблон прочитан: найдены зона комикса и зона скелета.':'Не нашёл зоны: нужен чисто зелёный (комикс) и чисто розовый (скелет) прямоугольники.')})};
 function fit(im){var s=Math.min(cv.width/im.width,cv.height/im.height),w=im.width*s,h=im.height*s;return[(cv.width-w)/2,(cv.height-h)/2,w,h]}
-function draw(){
+function draw(){try{draw0()}catch(e){say('Ошибка рисования: '+e.message)}}
+function draw0(){
  g.fillStyle=$('bg').value;g.fillRect(0,0,cv.width,cv.height);
  var R;
- if(mode==='sh'){if(!tpl||!zc||!zs)return;g.drawImage(tpl,0,0,cv.width,cv.height);g.fillStyle=$('bg').value;g.fillRect(zc[0],zc[1],zc[2],zc[3]);g.fillStyle='#000';g.fillRect(zs[0],zs[1],zs[2],zs[3]);
+ if(mode==='sh'){if(!tpl){g.fillStyle='#fff';g.font='bold 34px sans-serif';g.fillText('Загрузи фон-шаблон',40,90);return}g.drawImage(tpl,0,0,cv.width,cv.height);if(!zc||!zs){g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText('В шаблоне нет зелёной и розовой зон',20,60);return}g.fillStyle=$('bg').value;g.fillRect(zc[0],zc[1],zc[2],zc[3]);g.fillStyle='#000';g.fillRect(zs[0],zs[1],zs[2],zs[3]);
   var sm=open&&imgO?imgO:imgC;if(sm){var q0=fitIn(sm,zs);g.drawImage(sm,q0[0],q0[1],q0[2],q0[3])}
   if(!imgK)return;R=fitIn(imgK,zc);g.save();g.beginPath();g.rect(zc[0],zc[1],zc[2],zc[3]);g.clip();g.drawImage(imgK,R[0],R[1],R[2],R[3])}
  else{if(mode==='sk'){var im=open&&imgO?imgO:imgC;if(!im)return;var r=fit(im);g.drawImage(im,r[0],r[1],r[2],r[3]);return}
@@ -165,9 +166,13 @@ $('an').onclick=async function(){
  try{
   var ib=await small($('fi').files[0]),ip=await b64(ib),ap=await b64(aF);
   var prompt='Это комикс (картинка) и его озвучка (аудио). В аудио могут быть слова рассказчика, которых нет на картинке: игнорируй их, нужны только слова, написанные на картинке. Верни только JSON-объект {"panels":[[ymin,xmin,ymax,xmax],...] (все кадры комикса по порядку чтения, координаты 0-1000),"words":[...]}, где words это массив: каждое слово текста на картинке в порядке чтения как объект {"text":слово,"group":номер облачка с репликой по порядку произнесения начиная с 1,"box_2d":[ymin,xmin,ymax,xmax] координаты 0-1000,"start":секунда в аудио, когда это слово начинает звучать (число)}. Только JSON, без пояснений.';
-  var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent($('model').value.trim())+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:ip}},{inline_data:{mime_type:aF.type||'audio/mpeg',data:ap}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
-  var j=await res.json();if(!res.ok)throw new Error(j.error&&j.error.message||res.status);
+  var body=JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:ip}},{inline_data:{mime_type:aF.type||'audio/mpeg',data:ap}}]}],generationConfig:{responseMimeType:'application/json'}});
+  var ms=[$('model').value.trim(),'gemini-3.6-flash','gemini-3.5-flash','gemini-flash-latest','gemini-2.5-flash'].filter(function(x,i,a2){return x&&a2.indexOf(x)===i}),j=null,lastErr='';
+  for(var mi=0;mi<ms.length&&!j;mi++){say('Gemini ('+ms[mi]+') работает, до минуты…');
+   try{var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(ms[mi])+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:body});
+    var jj=await res.json();if(res.ok)j=jj;else lastErr=(jj.error&&jj.error.message)||String(res.status)}catch(e2){lastErr=e2.message}
+   if(!j)await new Promise(function(r){setTimeout(r,1500)})}
+  if(!j)throw new Error(lastErr||'нет ответа');
   var m=j.candidates[0].content.parts[0].text.match(/\{[\s\S]*\}/);var js=JSON.parse(m[0]);
   panels=(js.panels||[]).filter(function(q){return q&&q.length===4});
   var last=0;words=(js.words||[]).filter(function(w){return w&&w.box_2d&&w.box_2d.length===4&&w.text}).map(function(w){var t=parseFloat(w.start);if(isNaN(t))t=last;last=t;w.start=t;return w});
