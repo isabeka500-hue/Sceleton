@@ -30,7 +30,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <label class="f"><b>Рот закрыт</b><input type="file" id="fc" accept="image/*"></label>
 <label class="f"><b>Рот открыт</b><input type="file" id="fo" accept="image/*"></label>
 </div>
-<div id="cmF" hidden>
+<div id="cmF">
 <label class="f"><b>Картинка комикса</b><input type="file" id="fi" accept="image/*"></label>
 <label class="f"><b>Ключ Gemini API (бесплатный, хранится только на телефоне)</b><input type="password" id="key" placeholder="AIza..."></label>
 <label class="f"><b>Модель Gemini</b><input type="text" id="model" value="gemini-3.6-flash"></label>
@@ -43,7 +43,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <div id="st2" class="sm" style="margin:0 0 8px;color:var(--fg)"></div><canvas id="cv" width="720" height="720"></canvas>
 <div class="meter" id="mtw"><i id="mt"></i></div>
 <div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"><div class="sm">Размер скелета</div><input type="range" id="ss" min="50" max="160" value="100"></div>
-<div id="cmS" hidden>
+<div id="cmS">
 <button class="s" id="an" disabled>1. Найти слова (Gemini слушает аудио)</button>
 <button class="s" id="tap" disabled>2. Разметить по аудио (тапами)</button>
 <button id="tb" hidden style="padding:22px">Тап</button>
@@ -54,8 +54,10 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <div class="sm">Поля плашек: <span id="pv">22</span> px</div><input type="range" id="pad" min="0" max="80" value="22">
 </div>
 <div class="sm">Цвет фона / плашек</div><input type="color" id="bg" value="#111111" style="width:56px;height:34px">
-<button class="s" id="test" disabled>Проверить без записи</button>
-<button id="rec" disabled>Записать видео</button>
+<div class="sm">Фон видео скелета (для вырезания в CapCut лучше зелёный)</div><input type="color" id="bg2" value="#00ff00" style="width:56px;height:34px">
+<button class="s" id="test" disabled>Проверить комикс без записи</button>
+<button id="rec" disabled>Записать видео КОМИКСА (со звуком)</button>
+<button id="recS" disabled>Записать видео СКЕЛЕТА (без звука)</button>
 <div id="st">Загрузи файлы.</div>
 </div>
 
@@ -64,23 +66,19 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},cv=$('cv'),g=cv.getContext('2d');
-var mode='sk',imgC=null,imgO=null,imgK=null,words=[],panels=[],tpl=1,zc=[40,70,1000,1200],zs=[290,1290,500,580],hasA=false,aF=null,aEl=new Audio();
+var mode='sk',imgC=null,imgO=null,imgK=null,words=[],panels=[],mon=null,kindO='c',tpl=1,zc=[40,70,1000,1200],zs=[290,1290,500,580],hasA=false,aF=null,aEl=new Audio();
 var ctx=null,an=null,dest=null,buf=null,run='idle',hold=0,open=false,raf=0,blobO=null,ext='mp4';
 function say(t){$('st').textContent=t;$('st2').textContent=t;var h=$('hn');if(h&&blobO)h.textContent=t}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function ld(f,cb){var i=new Image();i.onload=function(){cb(i)};i.src=URL.createObjectURL(f)}
-function ready(){var a=hasA&&(mode==='sk'?imgC&&imgO:mode==='cm'?imgK&&words.length:imgC&&imgO&&imgK&&words.length&&tpl&&zc&&zs);$('test').disabled=!a||run==='rec';$('rec').disabled=!a||run!=='idle';$('an').disabled=!(imgK&&hasA)||run!=='idle';$('tap').disabled=!(words.length&&hasA)||run!=='idle'}
-function tab(m){mode=m;['tSk','tCm','tSh'].forEach(function(id,k){$(id).className=['sk','cm','sh'][k]===m?'':'s'});
- var sk=m==='sk'||m==='sh',cm=m==='cm'||m==='sh';
- $('skF').hidden=$('skS').hidden=$('mtw').hidden=!sk;$('cmF').hidden=$('cmS').hidden=!cm;$('shF').hidden=true;
- cv.width=m==='sh'?1080:720;if(m==='sh')cv.height=1920;else if(m==='cm'&&imgK)cv.height=Math.round(720*imgK.height/imgK.width);else cv.height=720;
- draw();ready()}
+function ready(){var a=hasA&&imgK&&words.length,a2=hasA&&imgC&&imgO;$('test').disabled=!a||run==='rec';$('rec').disabled=!a||run!=='idle';$('recS').disabled=!a2||run!=='idle';$('an').disabled=!(imgK&&hasA)||run!=='idle';$('tap').disabled=!(words.length&&hasA)||run!=='idle'}
+function tab(m){mode=m;cv.width=1080;if(m==='cm')cv.height=imgK?Math.round(1080*imgK.height/imgK.width/2)*2:1920;else cv.height=1080;draw();ready()}
 $('tSk').onclick=function(){tab('sk')};$('tCm').onclick=function(){tab('cm')};$('tSh').onclick=function(){tab('sh')};
-$('fc').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgC=keyG(i);draw();ready()})};
-$('fo').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgO=keyG(i);ready()})};
-$('fi').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgK=i;words=[];tab(mode==='sh'?'sh':'cm')})};
+$('fc').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgC=keyG(i);tab('sk')})};
+$('fo').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgO=keyG(i);tab('sk')})};
+$('fi').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgK=i;words=[];tab('cm')})};
 $('fa').onchange=function(e){var f=e.target.files[0];if(!f)return;aF=f;aEl.src=URL.createObjectURL(f);hasA=true;say('Аудио загружено.');ready()};
-$('bg').oninput=draw;$('mm').onchange=draw;$('ss').oninput=draw;$('off').oninput=function(){$('ov').textContent=($('off').value/10).toFixed(1);draw()};$('pad').oninput=function(){$('pv').textContent=$('pad').value;draw()};
+$('bg').oninput=draw;$('mm').onchange=draw;$('ss').oninput=draw;$('bg2').oninput=draw;$('off').oninput=function(){$('ov').textContent=($('off').value/10).toFixed(1);draw()};$('pad').oninput=function(){$('pv').textContent=$('pad').value;draw()};
 
 function keyG(im){var c=document.createElement('canvas');c.width=im.width;c.height=im.height;var k=c.getContext('2d');k.drawImage(im,0,0);
  var t=k.getImageData(2,2,1,1).data;if(!(t[3]>200&&t[1]>120&&t[1]>t[0]*1.4&&t[1]>t[2]*1.4))return im;
@@ -102,7 +100,7 @@ function draw0(){
  if(mode==='sh'){
   var kz=$('ss').value/100,zz=[zs[0]-zs[2]*(kz-1)/2,zs[1]-zs[3]*(kz-1)/2,zs[2]*kz,zs[3]*kz];var sm=open&&imgO?imgO:imgC;if(sm){var q0=fitIn(sm,zz);g.drawImage(sm,q0[0],q0[1],q0[2],q0[3])}
   if(!imgK)return;R=fitIn(imgK,zc);g.save();g.beginPath();g.rect(zc[0],zc[1],zc[2],zc[3]);g.clip();g.drawImage(imgK,R[0],R[1],R[2],R[3])}
- else{if(mode==='sk'){var im=open&&imgO?imgO:imgC;if(!im)return;var r=fit(im);g.drawImage(im,r[0],r[1],r[2],r[3]);return}
+ else{if(mode==='sk'){g.fillStyle=$('bg2').value;g.fillRect(0,0,cv.width,cv.height);var im=open&&imgO?imgO:imgC;if(!im)return;var kk=$('ss').value/100,r=fitIn(im,[cv.width*(1-kk)/2,cv.height*(1-kk)/2,cv.width*kk,cv.height*kk]);g.drawImage(im,r[0],r[1],r[2],r[3]);return}
  if(!imgK)return;R=fit(imgK);g.drawImage(imgK,R[0],R[1],R[2],R[3])}
  var t=aEl.currentTime+$('off').value/10,p=+$('pad').value;g.fillStyle=$('bg').value;
  if(panels.length&&$('mm').value==='p'){panels.forEach(function(q){var s=1e9;words.forEach(function(w){var b=w.box_2d,cy=(b[0]+b[2])/2,cx=(b[1]+b[3])/2;if(cy>=q[0]&&cy<=q[2]&&cx>=q[1]&&cx<=q[3])s=Math.min(s,w.start)});if(s===1e9&&run!=='idle')return;if(run==='idle'||t<s)g.fillRect(R[0]+q[1]/1000*R[2]-2,R[1]+q[0]/1000*R[3]-2,(q[3]-q[1])/1000*R[2]+4,(q[2]-q[0])/1000*R[3]+4)})}else{var G={};words.forEach(function(w){var k=w.group||0,q=w.box_2d,o=G[k];if(!o)G[k]=o={y0:1e9,x0:1e9,y1:-1,x1:-1,s:1e9};o.y0=Math.min(o.y0,q[0]);o.x0=Math.min(o.x0,q[1]);o.y1=Math.max(o.y1,q[2]);o.x1=Math.max(o.x1,q[3]);o.s=Math.min(o.s,w.start)});Object.keys(G).forEach(function(k){var o=G[k];if(run==='idle'||t<o.s){var b=[o.y0,o.x0,o.y1,o.x1];
@@ -110,29 +108,31 @@ function draw0(){
  if(mode==='sh')g.restore();
 }
 function setup(){if(ctx)return;var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();var s=ctx.createMediaElementSource(aEl);
- an=ctx.createAnalyser();an.fftSize=1024;buf=new Uint8Array(1024);dest=ctx.createMediaStreamDestination();s.connect(an);s.connect(dest);s.connect(ctx.destination)}
+ an=ctx.createAnalyser();an.fftSize=1024;buf=new Uint8Array(1024);dest=ctx.createMediaStreamDestination();s.connect(an);s.connect(dest);mon=ctx.createGain();s.connect(mon);mon.connect(ctx.destination)}
 function lvl(){an.getByteTimeDomainData(buf);var s=0;for(var i=0;i<buf.length;i++){var v=(buf[i]-128)/128;s+=v*v}return Math.sqrt(s/buf.length)*100}
 function loop(){var n=performance.now();
  if(mode==='sk'||mode==='sh'){var L=lvl();$('mt').style.width=Math.min(100,L*2.5)+'%';if(L>$('th').value/4)hold=n+90;open=n<hold}
  draw();if(run!=='idle')raf=requestAnimationFrame(loop)}
-function stopAll(){run='idle';cancelAnimationFrame(raf);open=false;aEl.pause();draw();$('mt').style.width='0';$('test').textContent='Проверить без записи';ready()}
-$('test').onclick=function(){
+function stopAll(){if(mon)mon.gain.value=1;run='idle';cancelAnimationFrame(raf);open=false;aEl.pause();draw();$('mt').style.width='0';$('test').textContent='Проверить без записи';ready()}
+$('test').onclick=function(){if(run!=='test')tab('cm');
  if(run==='test'){stopAll();say('Остановлено.');return}
  setup();ctx.resume();run='test';aEl.currentTime=0;aEl.onended=function(){stopAll();say('Проверка закончена.')};
  aEl.play();loop();$('test').textContent='Остановить';ready();say('Идёт проверка.')};
 function mime(){var c=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
  for(var i=0;i<c.length;i++)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i]))return c[i];return''}
-$('rec').onclick=function(){
+function doRec(kind){
+ tab(kind==='s'?'sk':'cm');
  if(!window.MediaRecorder||!cv.captureStream){say('Нужен Chrome или Safari.');return}
- setup();ctx.resume();var m=mime(),ch=[];ext=m.indexOf('mp4')>=0?'mp4':'webm';
- var ts=cv.captureStream(30).getVideoTracks().concat(dest.stream.getAudioTracks()),rec;
+ setup();ctx.resume();mon.gain.value=kind==='s'?0:1;var m=mime(),ch=[];ext=m.indexOf('mp4')>=0?'mp4':'webm';
+ var ts=cv.captureStream(30).getVideoTracks(),rec;if(kind!=='s')ts=ts.concat(dest.stream.getAudioTracks());
  try{rec=new MediaRecorder(new MediaStream(ts),m?{mimeType:m,videoBitsPerSecond:14000000,audioBitsPerSecond:192000}:undefined)}catch(e){say('Запись не началась.');return}
  rec.ondataavailable=function(e){e.data&&e.data.size&&ch.push(e.data)};
- rec.onstop=function(){stopAll();blobO=new Blob(ch,{type:m||'video/webm'});$('vid').src=URL.createObjectURL(blobO);$('out').hidden=false;say('Запись готова.');setTimeout(function(){$('save').onclick()},400);$('vid').scrollIntoView({block:'center'})};
+ rec.onstop=function(){stopAll();kindO=kind;blobO=new Blob(ch,{type:m||'video/webm'});$('vid').src=URL.createObjectURL(blobO);$('out').hidden=false;say('Запись готова.');setTimeout(function(){$('save').onclick()},400);$('vid').scrollIntoView({block:'center'})};
  run='rec';ready();$('out').hidden=true;aEl.currentTime=0;
  aEl.onended=function(){setTimeout(function(){rec.state!=='inactive'&&rec.stop()},400)};
- rec.start(250);aEl.play();loop();say('Идёт запись. Не сворачивай приложение.')};
-$('save').onclick=function(){if(!blobO)return;var a=document.createElement('a');a.href=URL.createObjectURL(blobO);a.download='video-'+Date.now()+'.'+ext;document.body.appendChild(a);a.click();a.remove();say('Видео сохранено в «Загрузки». Оно появится в галерее.')};
+ rec.start(250);aEl.play();loop();say('Идёт запись. Не сворачивай приложение.')}
+$('rec').onclick=function(){doRec('c')};$('recS').onclick=function(){doRec('s')};
+$('save').onclick=function(){if(!blobO)return;var a=document.createElement('a');a.href=URL.createObjectURL(blobO);a.download=(kindO==='s'?'skeleton-':'comic-')+Date.now()+'.'+ext;document.body.appendChild(a);a.click();a.remove();say('Видео сохранено в «Загрузки». Оно появится в галерее.')};
 $('tap').onclick=function(){
  var gs=[];words.forEach(function(w){var g=w.group||0;if(gs.indexOf(g)<0)gs.push(g)});
  words.forEach(function(w){w.start=1e9});
@@ -187,7 +187,7 @@ $('an').onclick=async function(){
  }catch(e){say('Ошибка Gemini: '+e.message)}
  draw();ready()};
 draw();
-tab('sh');
+tab('cm');
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script></body></html>
