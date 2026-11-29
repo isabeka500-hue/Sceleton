@@ -23,7 +23,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 </style>
 </head>
 <body><main>
-<div class="tabs"><button id="tSk">Скелет</button><button id="tCm" class="s">Комикс</button><button id="tSh" class="s">Шортс</button></div>
+<div class="tabs" hidden><button id="tSk">Скелет</button><button id="tCm" class="s">Комикс</button><button id="tSh" class="s">Шортс</button></div>
 
 <div class="card">
 <div id="skF">
@@ -42,7 +42,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <div class="card">
 <div id="st2" class="sm" style="margin:0 0 8px;color:var(--fg)"></div><canvas id="cv" width="720" height="720"></canvas>
 <div class="meter" id="mtw"><i id="mt"></i></div>
-<div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"><div class="sm">Размер скелета в шаблоне</div><input type="range" id="ss" min="60" max="260" value="170"></div>
+<div id="skS"><div class="sm">Чувствительность рта</div><input type="range" id="th" min="1" max="60" value="12"><div class="sm">Размер скелета</div><input type="range" id="ss" min="50" max="160" value="100"></div>
 <div id="cmS" hidden>
 <button class="s" id="an" disabled>1. Найти слова (Gemini слушает аудио)</button>
 <button class="s" id="tap" disabled>2. Разметить по аудио (тапами)</button>
@@ -64,7 +64,7 @@ input[type=range]{width:100%}.sm{font-size:13px;color:var(--mut);margin-top:8px}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},cv=$('cv'),g=cv.getContext('2d');
-var mode='sk',imgC=null,imgO=null,imgK=null,words=[],panels=[],tpl=null,zc=null,zs=null,hasA=false,aF=null,aEl=new Audio();
+var mode='sk',imgC=null,imgO=null,imgK=null,words=[],panels=[],tpl=1,zc=[40,70,1000,1200],zs=[290,1290,500,580],hasA=false,aF=null,aEl=new Audio();
 var ctx=null,an=null,dest=null,buf=null,run='idle',hold=0,open=false,raf=0,blobO=null,ext='mp4';
 function say(t){$('st').textContent=t;$('st2').textContent=t;var h=$('hn');if(h&&blobO)h.textContent=t}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
@@ -72,8 +72,8 @@ function ld(f,cb){var i=new Image();i.onload=function(){cb(i)};i.src=URL.createO
 function ready(){var a=hasA&&(mode==='sk'?imgC&&imgO:mode==='cm'?imgK&&words.length:imgC&&imgO&&imgK&&words.length&&tpl&&zc&&zs);$('test').disabled=!a||run==='rec';$('rec').disabled=!a||run!=='idle';$('an').disabled=!(imgK&&hasA)||run!=='idle';$('tap').disabled=!(words.length&&hasA)||run!=='idle'}
 function tab(m){mode=m;['tSk','tCm','tSh'].forEach(function(id,k){$(id).className=['sk','cm','sh'][k]===m?'':'s'});
  var sk=m==='sk'||m==='sh',cm=m==='cm'||m==='sh';
- $('skF').hidden=$('skS').hidden=$('mtw').hidden=!sk;$('cmF').hidden=$('cmS').hidden=!cm;$('shF').hidden=m!=='sh';
- cv.width=720;if(m==='sh')cv.height=1280;else if(m==='cm'&&imgK)cv.height=Math.round(720*imgK.height/imgK.width);else cv.height=720;
+ $('skF').hidden=$('skS').hidden=$('mtw').hidden=!sk;$('cmF').hidden=$('cmS').hidden=!cm;$('shF').hidden=true;
+ cv.width=m==='sh'?1080:720;if(m==='sh')cv.height=1920;else if(m==='cm'&&imgK)cv.height=Math.round(720*imgK.height/imgK.width);else cv.height=720;
  draw();ready()}
 $('tSk').onclick=function(){tab('sk')};$('tCm').onclick=function(){tab('cm')};$('tSh').onclick=function(){tab('sh')};
 $('fc').onchange=function(e){e.target.files[0]&&ld(e.target.files[0],function(i){imgC=keyG(i);draw();ready()})};
@@ -99,7 +99,7 @@ function draw(){try{draw0()}catch(e){say('Ошибка рисования: '+e.m
 function draw0(){
  g.fillStyle=$('bg').value;g.fillRect(0,0,cv.width,cv.height);
  var R;
- if(mode==='sh'){if(!tpl){g.fillStyle='#fff';g.font='bold 34px sans-serif';g.fillText('Загрузи фон-шаблон',40,90);return}g.drawImage(tpl,0,0,cv.width,cv.height);if(!zc||!zs){g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText('В шаблоне нет зелёной и розовой зон',20,60);return}
+ if(mode==='sh'){
   var kz=$('ss').value/100,zz=[zs[0]-zs[2]*(kz-1)/2,zs[1]-zs[3]*(kz-1)/2,zs[2]*kz,zs[3]*kz];var sm=open&&imgO?imgO:imgC;if(sm){var q0=fitIn(sm,zz);g.drawImage(sm,q0[0],q0[1],q0[2],q0[3])}
   if(!imgK)return;R=fitIn(imgK,zc);g.save();g.beginPath();g.rect(zc[0],zc[1],zc[2],zc[3]);g.clip();g.drawImage(imgK,R[0],R[1],R[2],R[3])}
  else{if(mode==='sk'){var im=open&&imgO?imgO:imgC;if(!im)return;var r=fit(im);g.drawImage(im,r[0],r[1],r[2],r[3]);return}
@@ -126,7 +126,7 @@ $('rec').onclick=function(){
  if(!window.MediaRecorder||!cv.captureStream){say('Нужен Chrome или Safari.');return}
  setup();ctx.resume();var m=mime(),ch=[];ext=m.indexOf('mp4')>=0?'mp4':'webm';
  var ts=cv.captureStream(30).getVideoTracks().concat(dest.stream.getAudioTracks()),rec;
- try{rec=new MediaRecorder(new MediaStream(ts),m?{mimeType:m,videoBitsPerSecond:4000000}:undefined)}catch(e){say('Запись не началась.');return}
+ try{rec=new MediaRecorder(new MediaStream(ts),m?{mimeType:m,videoBitsPerSecond:14000000,audioBitsPerSecond:192000}:undefined)}catch(e){say('Запись не началась.');return}
  rec.ondataavailable=function(e){e.data&&e.data.size&&ch.push(e.data)};
  rec.onstop=function(){stopAll();blobO=new Blob(ch,{type:m||'video/webm'});$('vid').src=URL.createObjectURL(blobO);$('out').hidden=false;say('Запись готова.');setTimeout(function(){$('save').onclick()},400);$('vid').scrollIntoView({block:'center'})};
  run='rec';ready();$('out').hidden=true;aEl.currentTime=0;
@@ -187,6 +187,7 @@ $('an').onclick=async function(){
  }catch(e){say('Ошибка Gemini: '+e.message)}
  draw();ready()};
 draw();
+tab('sh');
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script></body></html>
